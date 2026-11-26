@@ -1,0 +1,7 @@
+data/*
+!data/fundamentals.json
+!data/rates.json
+__pycache__/
+.claude/
+_site/
+_test/
