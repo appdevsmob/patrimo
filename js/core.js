@@ -24,16 +24,62 @@ function emit() { S.listeners.forEach(fn => { try { fn(); } catch (e) { console.
 
 // ---------------- storage ----------------
 const KEY = 'patrimo:v1';
-export const store = load();
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-  if (!d || !Array.isArray(d.wallets)) d = { wallets: [{ id: uid(), name: 'Minha carteira', pos: [] }], active: 'all', watch: ['mkt:USDBRL=X', 'cg:bitcoin', 'mkt:^BVSP', 'mkt:^GSPC'], hide: false };
-  d.watch = d.watch || []; d.alerts = d.alerts || []; d.targets = d.targets || {};
-  return d;
+  return sanitize(d);
 }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } emit(); }
-export function uid() { return Math.random().toString(36).slice(2, 10); }
+let saveHook = null;
+export function onSave(fn) { saveHook = fn; }
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } emit(); if (saveHook) saveHook(); }
+export function uid() { const b = new Uint8Array(6); crypto.getRandomValues(b); return [...b].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 10); }
+export function replaceStore(d) { const c = sanitize(d); Object.keys(store).forEach(k => delete store[k]); Object.assign(store, c); save(); }
+
+// Data coming from a backup file, the cloud or old versions is rebuilt field by field: only known keys,
+// plain values and bounded strings survive (no __proto__ tricks, no markup-sized blobs, no unknown fields).
+const REF_RE = /^(mkt|cg):[A-Za-z0-9.^=\-_]{1,40}$/;
+const str = (v, n = 80) => (typeof v === 'string' ? v.slice(0, n) : '');
+const idv = v => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v) ? v : uid());
+const numv = v => (typeof v === 'number' && isFinite(v) ? v : null);
+const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+function cleanPos(p) {
+  if (!p || typeof p !== 'object') return null;
+  const type = ['mkt', 'crypto', 'rf', 'cash'].includes(p.type) ? p.type : null; if (!type) return null;
+  const o = { id: idv(p.id), type };
+  if (type === 'mkt' || type === 'crypto') { if (!REF_RE.test(p.ref || '')) return null; o.ref = p.ref; o.qty = numv(p.qty) || 0; o.avg = numv(p.avg); if (p.cnpj) o.cnpj = str(p.cnpj, 20); }
+  else if (type === 'rf') { const r = p.rf || {}; o.name = str(p.name); o.rf = { index: ['CDI', 'SELIC', 'IPCA', 'PRE'].includes(r.index) ? r.index : 'CDI', rate: numv(r.rate) || 0, amount: numv(r.amount) || 0, start: day(r.start) || new Date().toISOString().slice(0, 10) }; }
+  else { o.name = str(p.name); o.ccy = /^[A-Z]{3}$/.test(p.ccy || '') ? p.ccy : 'BRL'; o.amount = numv(p.amount) || 0; if (p.kind === 'rf') o.kind = 'rf'; if (numv(p.cost) != null) o.cost = p.cost; if (p.imp) o.imp = str(p.imp, 120); }
+  return o;
+}
+function cleanTx(t) {
+  if (!t || typeof t !== 'object' || !day(t.d) || !['C', 'V', 'B', 'G', 'A'].includes(t.side)) return null;
+  if (t.ref && !REF_RE.test(t.ref)) return null;
+  return { k: str(t.k, 120), src: str(t.src, 12), d: t.d, ref: t.ref || null, t: str(t.t, 20), side: t.side, q: numv(t.q) || 0, px: numv(t.px) || 0 };
+}
+export function sanitize(d) {
+  const out = { wallets: [], active: 'all', watch: ['mkt:USDBRL=X', 'cg:bitcoin', 'mkt:^BVSP', 'mkt:^GSPC'], hide: false, alerts: [], targets: {}, ccyv: {} };
+  if (!d || typeof d !== 'object' || !Array.isArray(d.wallets)) { out.wallets.push({ id: uid(), name: 'Minha carteira', pos: [] }); return out; }
+  out.wallets = d.wallets.slice(0, 50).filter(w => w && typeof w === 'object').map(w => {
+    const o = { id: idv(w.id), name: str(w.name, 40) || 'Carteira', pos: (Array.isArray(w.pos) ? w.pos : []).slice(0, 2000).map(cleanPos).filter(Boolean) };
+    const imp = w.imp && typeof w.imp === 'object' ? w.imp : null;
+    if (imp) o.imp = {
+      tx: (Array.isArray(imp.tx) ? imp.tx : []).slice(0, 50000).map(cleanTx).filter(Boolean),
+      bn: (Array.isArray(imp.bn) ? imp.bn : []).slice(0, 100000).filter(r => Array.isArray(r) && r.length === 5).map(r => [str(r[0], 30), str(r[1], 30), str(r[2], 60), str(r[3], 15), numv(r[4]) || 0]),
+      inc: (Array.isArray(imp.inc) ? imp.inc : []).slice(0, 20000).filter(x => x && day(x.d) && (!x.ref || REF_RE.test(x.ref))).map(x => ({ k: str(x.k, 120), d: x.d, ref: x.ref, v: numv(x.v) || 0, ty: ['div', 'jcp', 'rend'].includes(x.ty) ? x.ty : undefined })),
+      at: str(imp.at, 30)
+    };
+    return o;
+  });
+  if (!out.wallets.length) out.wallets.push({ id: uid(), name: 'Minha carteira', pos: [] });
+  out.active = d.active === 'all' || out.wallets.some(w => w.id === d.active) ? d.active : 'all';
+  if (Array.isArray(d.watch)) out.watch = d.watch.filter(r => REF_RE.test(r || '')).slice(0, 200);
+  out.hide = !!d.hide;
+  if (Array.isArray(d.alerts)) out.alerts = d.alerts.slice(0, 200).filter(a => a && REF_RE.test(a.ref || '') && numv(a.price) != null).map(a => ({ id: idv(a.id), ref: a.ref, op: a.op === '<' ? '<' : '>', price: a.price, hit: str(a.hit, 30) || undefined }));
+  if (d.targets && typeof d.targets === 'object') for (const [k, v] of Object.entries(d.targets)) if (Object.hasOwn(CLASS_COLOR, k) && numv(v) != null) out.targets[k] = v;
+  if (d.ccyv && typeof d.ccyv === 'object') for (const [k, v] of Object.entries(d.ccyv)) if (REF_RE.test(k) && (v === 'BRL' || v === 'USD')) out.ccyv[k] = v;
+  return out;
+}
+export const store = load();
 
 // ---------------- formatting ----------------
 const nf = {};
@@ -405,3 +451,62 @@ export function valuation(a) {
   return null;
 }
 export const VERDICT = { desconto: ['Com desconto', 'up'], justo: ['Preço justo', 'gold'], caro: ['Acima do justo', 'down'] };
+
+// ---------------- display currency: R$ or US$ per asset ----------------
+// Crypto, US assets and commodities default to dollars; everything else to reais. The choice is saved per asset.
+export function canSwitch(a) { return !!a && a.k !== 'indice' && a.k !== 'moeda' && a.c !== 'PTS'; }
+export function viewCcy(a) {
+  if (!canSwitch(a)) return a ? a.c : 'BRL';
+  const v = store.ccyv && store.ccyv[refOf(a)]; if (v) return v;
+  return a.k === 'crypto' || a.m === 'US' || a.k === 'commodity' ? 'USD' : 'BRL';
+}
+export function setViewCcy(ref, c) { store.ccyv = store.ccyv || {}; store.ccyv[ref] = c === 'USD' ? 'USD' : 'BRL'; save(); }
+export function inCcy(v, from, to) {
+  if (v == null || isNaN(v)) return null;
+  if (from === to || to === 'PTS' || from === 'PTS') return v;
+  const b = toBRL(v, from); if (b == null) return null;
+  return to === 'BRL' ? b : S.fx[to] ? b / S.fx[to] : null;
+}
+// price-like value of an asset, formatted in its display currency
+export function px(a, v) { const c = viewCcy(a); return money(inCcy(v === undefined ? a.p : v, a.c, c), c); }
+
+// daily FX history (BRL per unit) from the published series, for converting charts day by day
+const fxH = {};
+export async function fxDaily(ccy) {
+  if (!ccy || ccy === 'BRL' || ccy === 'PTS') return null;
+  if (!fxH[ccy]) {
+    fxH[ccy] = (async () => {
+      const id = ccy + 'BRL=X';
+      try {
+        if (!S.hist[id]) S.hist[id] = await getJSON(BASE + 'data/hist/' + fid(id) + '.json?t=' + Math.floor(Date.now() / 600000));
+        const h = S.hist[id], d = [], m = {};
+        h.d.forEach((x, i) => { if (h.c[i] != null) { d.push(x); m[x] = h.c[i]; } });
+        return { d, m };
+      } catch (e) { return { d: [], m: {} }; }
+    })();
+  }
+  return fxH[ccy];
+}
+export function rateOn(f, ccy, dayStr) {
+  if (!ccy || ccy === 'BRL' || ccy === 'PTS') return 1;
+  if (!f || !f.d.length) return S.fx[ccy] || null;
+  if (f.m[dayStr] != null) return f.m[dayStr];
+  let lo = 0, hi = f.d.length - 1;
+  if (dayStr < f.d[0]) return f.m[f.d[0]];
+  if (dayStr > f.d[hi]) return S.fx[ccy] || f.m[f.d[hi]];
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (f.d[mid] <= dayStr) lo = mid; else hi = mid - 1; }
+  return f.m[f.d[lo]];
+}
+// chart series in another currency, using each day's exchange rate (intraday uses today's)
+export async function seriesIn(ref, range, to) {
+  const a = asset(ref), s = await series(ref, range);
+  const from = a ? a.c : 'BRL';
+  if (!a || from === to || from === 'PTS' || to === 'PTS') return s;
+  if (range === '1D') return s.map(x => ({ time: x.time, value: inCcy(x.value, from, to) })).filter(x => x.value != null);
+  const [ff, ft] = await Promise.all([fxDaily(from), fxDaily(to)]);
+  return s.map(x => {
+    const d = typeof x.time === 'number' ? new Date(x.time * 1000).toISOString().slice(0, 10) : x.time;
+    const rf = rateOn(ff, from, d), rt = rateOn(ft, to, d);
+    return { time: x.time, value: rf && rt ? x.value * rf / rt : null };
+  }).filter(x => x.value != null);
+}

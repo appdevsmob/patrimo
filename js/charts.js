@@ -127,3 +127,9 @@ export function treemap(items, W, H) {
   }
   return out;
 }
+
+// append or replace the last point of an area chart (live prices)
+export function areaPush(el, point) {
+  const c = live.get(el); if (!c || c.multi || !c.s) return;
+  try { c.s.update(point); } catch (e) { }
+}

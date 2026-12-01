@@ -382,3 +382,85 @@ i.vd.up { color: var(--up); } i.vd.down { color: var(--down); } i.vd.gold { colo
 .pcard .pprice > span { font-size: 12px; margin-left: auto; }
 .pcard .phold { font-size: 12.5px; display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-width: 0; }
 .pcard .phold b { font-size: 13.5px; }
+
+/* logo is a link to the dashboard */
+a.logo { color: var(--text); text-decoration: none; cursor: pointer; }
+a.logo:hover i { filter: brightness(1.1); }
+
+/* dashboard: rates strip */
+.macro { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: -4px 0 14px; }
+.macro .mi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; min-width: 0; }
+.macro .mi[data-open] { cursor: pointer; } .macro .mi[data-open]:hover { border-color: var(--line2); }
+.macro small { display: block; color: var(--dim); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.macro b { display: block; font-size: 16px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.macro span { font-size: 11.5px; }
+@media (max-width: 1100px) { .macro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .macro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* search pop-up */
+.modal .box.searchbox { width: min(680px, 100%); padding: 14px; align-self: start; margin-top: 7vh; max-height: 84vh; display: flex; flex-direction: column; }
+.searchbox > .x { display: none; }
+.sbar { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--accent); border-radius: 12px; padding: 4px 12px; }
+.sbar svg { width: 18px; color: var(--muted); flex: none; }
+.sbar input { flex: 1; background: none; border: 0; outline: none; font-size: 16px; padding: 10px 0; min-width: 0; }
+.sch { margin: 10px 0 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.sch button { flex: none; padding: 5px 11px; font-size: 12.5px; }
+.slist { overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.slist .sh { color: var(--dim); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 10px 6px 4px; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.srow:hover, .srow.on { background: var(--panel2); }
+.srow .asset small { max-width: 360px; }
+.srow .sp { text-align: right; flex: none; display: grid; }
+.srow .sp b { font-size: 13.5px; } .srow .sp small { font-size: 12px; }
+@media (max-width: 600px) {
+  .modal:has(.searchbox) { padding: 0; place-items: stretch; }
+  .modal .box.searchbox { margin: 0; width: 100%; max-height: 100vh; height: 100%; border-radius: 0; border: 0; }
+  .searchbox > .x { display: grid; position: absolute; right: 12px; top: 14px; }
+  .searchbox .sbar { margin-right: 46px; }
+  .srow .asset small { max-width: 170px; }
+}
+
+/* R$ / US$ switch */
+.ccyt { display: inline-flex; background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; padding: 2px; gap: 1px; vertical-align: middle; }
+.ccyt button { border: 0; background: none; color: var(--dim); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+.ccyt button.on { background: var(--line2); color: var(--text); }
+.ccyt.sm button { font-size: 10.5px; padding: 2px 6px; }
+.pcard .pprice .ccyt { margin-left: auto; }
+.pcard .pprice > span.num { margin-left: 0; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--up); font-weight: 600; margin-top: 10px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: pulse 1.6s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.5); } 70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+
+/* wallet grouped by asset type */
+.gsec { margin-bottom: 16px; }
+.ghead { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.ghead h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.ghead h3 .dim { font-weight: 600; font-size: 12.5px; margin-left: 4px; }
+.ghead .gsum { margin-left: auto; font-size: 13px; }
+.gadd { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel2); color: var(--accent); display: grid; place-items: center; cursor: pointer; flex: none; }
+.gadd:hover { border-color: var(--accent); }
+.gadd svg { width: 16px; }
+.ghead h3 + .gadd { margin-left: auto; }
+.gempty { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line2); border-radius: 12px; padding: 14px; background: none; color: var(--muted); cursor: pointer; font-weight: 600; }
+.gempty:hover { border-color: var(--accent); color: var(--accent); }
+.gempty svg { width: 15px; }
+.gmore { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 12.5px; }
+.chipbtn { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed var(--line2); background: none; color: var(--muted); border-radius: 999px; padding: 5px 11px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.chipbtn:hover { color: var(--accent); border-color: var(--accent); }
+.chipbtn svg { width: 13px; }
+
+/* imposto de renda */
+.irsec { margin-bottom: 14px; }
+.irt td { vertical-align: top; }
+.irt td small { display: block; max-width: 200px; white-space: normal; }
+.irdisc { color: var(--muted); font-size: 12.5px; margin-top: 4px; line-height: 1.5; max-width: 560px; }
+.irdisc .btn { margin-left: 4px; padding: 2px 8px; }
+.table tr.tot td { border-top: 1px solid var(--line2); }
+.note ul { margin: 6px 0 0; padding-left: 18px; }
+@media print {
+  header.top, nav.bottom, footer, .head .btn, #iry, .toast, [data-copy] { display: none !important; }
+  body { background: #fff; color: #000; padding: 0; } .card, .kpi, .note { background: #fff; border-color: #ccc; color: #000; }
+  .muted, .dim, .irdisc { color: #444 !important; } .up { color: #060 !important; } .down { color: #900 !important; }
+  .blur .money { filter: none; }
+}
+@media (max-width: 1400px) { nav.tabs button { padding: 8px 8px; font-size: 13.5px; } }

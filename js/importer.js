@@ -165,14 +165,14 @@ function b3Moves(rows, hi) {
     if (mv.includes('liquidacao') && q > 0) trades.push({ d, ref, t: tk, side: inOut.startsWith('d') ? 'V' : 'C', q, px: num(r[cU]) || (num(r[cV]) / q) || 0 });
     else if ((mv.includes('desdobro') || mv.includes('bonificacao')) && q > 0 && inOut.startsWith('c')) events.push({ d, ref, t: tk, side: 'B', q, px: 0 });
     else if (mv.includes('grupamento') && q > 0) events.push({ d, ref, t: tk, side: 'G', q, px: 0 });
-    else if (/dividendo|juros sobre capital|rendimento/.test(mv) && inOut.startsWith('c')) income.push({ d, ref, v: num(r[cV]) || 0 });
+    else if (/dividendo|juros sobre capital|rendimento/.test(mv) && inOut.startsWith('c')) income.push({ d, ref, v: num(r[cV]) || 0, ty: mv.includes('juros sobre capital') ? 'jcp' : mv.includes('rendimento') ? 'rend' : 'div' });
   });
   return { kind: 'b3mov', label: 'B3 · Movimentação', trades, events, income, n: trades.length + events.length };
 }
 function b3Position(rows, hi, sheet) {
-  const h = rows[hi].map(norm), cC = col(h, 'codigo de negociacao'), cQ = col(h, 'quantidade'), cN = col(h, 'produto');
+  const h = rows[hi].map(norm), cC = col(h, 'codigo de negociacao'), cQ = col(h, 'quantidade'), cN = col(h, 'produto'), cJ = col(h, 'cnpj');
   const pos = [];
-  rows.slice(hi + 1).forEach(r => { const tk = r[cC], q = num(r[cQ]); if (tk && q > 0 && /^[A-Z0-9]{4,7}$/i.test(String(tk).trim())) pos.push({ ref: refFor(tk, 'BR'), t: String(tk).trim(), q, name: r[cN] }); });
+  rows.slice(hi + 1).forEach(r => { const tk = r[cC], q = num(r[cQ]); if (tk && q > 0 && /^[A-Z0-9]{4,7}$/i.test(String(tk).trim())) { const cnpj = cJ >= 0 ? String(r[cJ] || '').replace(/[^\d./-]/g, '').slice(0, 18) : ''; pos.push({ ref: refFor(tk, 'BR'), t: String(tk).trim(), q, name: r[cN], cnpj }); } });
   // the same asset can be held at two brokers: add them up
   const by = {}; pos.forEach(p => { if (by[p.ref]) by[p.ref].q += p.q; else by[p.ref] = Object.assign({}, p); });
   return { kind: 'b3pos', label: 'B3 · Posição' + (sheet && sheet !== 'csv' ? ' (' + sheet + ')' : ''), pos: Object.values(by), n: Object.keys(by).length };

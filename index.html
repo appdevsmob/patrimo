@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.coingecko.com https://data-api.binance.vision wss://stream.binance.com:9443 https://economia.awesomeapi.com.br; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Patrimo · Carteira de investimentos</title>
   <meta name="description" content="Acompanhe ações, FIIs, ETFs, renda fixa e criptomoedas do Brasil, EUA e Europa em uma carteira só.">
@@ -18,12 +20,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="vendor/lightweight-charts-4.2.0.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="bar">
-      <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0c1400" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/></svg></i>Patrimo</div>
+      <a class="logo" href="#painel" data-tab="painel" aria-label="Patrimo, ir para o painel"><i><svg viewBox="0 0 24 24" fill="none" stroke="#0c1400" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/></svg></i>Patrimo</a>
       <nav class="tabs" id="tabs">
         <button data-tab="painel">Painel</button>
         <button data-tab="mercado">Mercado</button>
@@ -31,13 +33,13 @@
         <button data-tab="carteiras">Carteiras</button>
         <button data-tab="proventos">Proventos</button>
         <button data-tab="ferramentas">Ferramentas</button>
+        <button data-tab="ir" title="Imposto de Renda">IR</button>
         <button data-tab="widgets">Widgets</button>
       </nav>
       <div class="grow"></div>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="q" placeholder="Buscar ativo, ticker, cripto…" autocomplete="off" aria-label="Buscar ativo">
-        <div class="results hidden" id="qres"></div>
+        <input id="q" placeholder="Buscar ativo, ticker, cripto…" autocomplete="off" aria-label="Buscar ativo" aria-haspopup="dialog">
       </div>
       <div class="status" id="status"><b></b><span>carregando…</span></div>
       <button class="iconbtn" id="eye" title="Ocultar valores" aria-label="Ocultar valores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -59,6 +61,7 @@
     <button data-tab="carteiras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/></svg>Carteiras</button>
     <button data-tab="proventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.6-.6-3-1.5M12 6v2M12 16v2"/></svg>Proventos</button>
     <button data-tab="ferramentas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Ferram.</button>
+    <button data-tab="ir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>IR</button>
     <button data-tab="widgets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Widgets</button>
   </nav>
 
