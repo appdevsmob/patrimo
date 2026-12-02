@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.coingecko.com https://data-api.binance.vision wss://stream.binance.com:9443 https://economia.awesomeapi.com.br; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.coingecko.com https://data-api.binance.vision wss://stream.binance.com:9443 https://economia.awesomeapi.com.br https://cotacao.b3.com.br; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Patrimo · Carteira de investimentos</title>
@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <script src="vendor/lightweight-charts-4.2.0.js"></script>
+  <script src="vendor/lightweight-charts-4.2.0.js" integrity="sha256-RvxpU07AmPCVu80dmibWk9Oai57v9zQ1NnZbPdKMK98="></script>
 </head>
 <body>
   <header class="top">
@@ -42,6 +42,7 @@
         <input id="q" placeholder="Buscar ativo, ticker, cripto…" autocomplete="off" aria-label="Buscar ativo" aria-haspopup="dialog">
       </div>
       <div class="status" id="status"><b></b><span>carregando…</span></div>
+      <button class="acctbtn" id="acct" aria-label="Conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Entrar</span></button>
       <button class="iconbtn" id="eye" title="Ocultar valores" aria-label="Ocultar valores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
     <div class="tape"><div class="track" id="tape"></div></div>
@@ -50,8 +51,8 @@
   <main id="view"></main>
 
   <footer>
-    Cotações de ações, FIIs e ETFs com atraso de até ~20 min (Yahoo Finance) · Cripto: CoinGecko · Câmbio: AwesomeAPI · Taxas: Banco Central do Brasil.
-    As informações e indicadores são educativos e <b>não são recomendação de investimento</b>. Seus dados ficam só neste navegador.
+    Bolsa brasileira: direto da B3, com o atraso de 15 min que a própria bolsa impõe a sites gratuitos · EUA e Europa: Yahoo Finance · Cripto: CoinGecko · Câmbio: AwesomeAPI · Taxas: Banco Central do Brasil.
+    As informações e indicadores são educativos e <b>não são recomendação de investimento</b>. Seus dados ficam só neste aparelho; com conta, ficam criptografados com a sua senha.
   </footer>
 
   <nav class="bottom" id="btabs">

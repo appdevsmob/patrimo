@@ -1,0 +1,12 @@
+# Weekly pull requests when a pinned GitHub Action or the Python dependency gets a new release
+# (security fixes included). Nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: weekly

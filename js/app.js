@@ -1,9 +1,13 @@
 import * as C from './core.js';
 import * as I from './importer.js';
 import * as IR from './ir.js';
+import * as Auth from './auth.js';
 import { spark, donut, area, areaPush, lines, bars, cardChart, treemap } from './charts.js';
 
 const { S, store } = C;
+// this page must not run inside another site's frame (clickjacking): a meta CSP cannot say frame-ancestors
+if (window.top !== window.self) { let same = false; try { same = window.top.location.origin === location.origin; } catch (e) { } if (!same) { document.documentElement.innerHTML = ''; throw new Error('framed'); } }
+await Auth.boot();
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
 const TABS = ['painel', 'mercado', 'oportunidades', 'carteiras', 'proventos', 'ferramentas', 'ir', 'widgets'];
@@ -67,7 +71,10 @@ function renderStatus() {
   const el = $('#status'); if (!S.marketAt) return;
   const mins = (Date.now() - S.marketAt) / 60000;
   el.classList.toggle('stale', mins > 45);
-  el.querySelector('span').textContent = 'Cotações de ' + new Date(S.marketAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (S.cryptoAt ? ' · cripto ao vivo' : '');
+  const t = Math.max(S.marketAt, S.b3At || 0);
+  el.classList.toggle('stale', (Date.now() - t) / 60000 > 45);
+  el.querySelector('span').textContent = (S.b3At ? 'B3 ' : 'Cotações de ') + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (S.cryptoAt ? ' · cripto ao vivo' : '');
+  el.title = 'Bolsa brasileira: direto da B3, lida a cada minuto (a própria B3 libera com 15 min de atraso, como no Google e no Status Invest). EUA/Europa: Yahoo Finance. Cripto: ao vivo.';
 }
 function renderTape() {
   const ids = ['mkt:^BVSP', 'mkt:^GSPC', 'mkt:^IXIC', 'mkt:^STOXX50E', 'mkt:USDBRL=X', 'mkt:EURBRL=X', 'cg:bitcoin', 'cg:ethereum', 'mkt:GC=F', 'mkt:CL=F'];
@@ -717,6 +724,7 @@ async function openAsset(ref) {
   box.querySelector('#drange').onclick = e => { const b = e.target.closest('button'); if (!b) return; detailRange = b.dataset.r; box.querySelectorAll('#drange button').forEach(x => x.classList.toggle('on', x === b)); drawDetail(); };
   box.querySelector('#dchart').insertAdjacentHTML('beforebegin', '<div id="dlive" class="live hidden"><i></i>ao vivo · Binance</div>');
   updateDetail(); drawDetail();
+  if (C.isB3(ref) && (C.b3Open() || !(S.b3[a.id]))) C.fetchB3([ref]);
 }
 function updateDetail() {
   if (!detailRef || !$('#dhead')) return;
@@ -724,7 +732,7 @@ function updateDetail() {
   if (detailSig && detailSig !== detailRef + detailRange + C.viewCcy(a)) drawDetail();
   $('#dhead').innerHTML = `${assetCell(a, (C.KIND[a.k] || '') + ' · ' + a.n + (a.sec ? ' · ' + a.sec : ''))}
     <div style="display:flex;align-items:baseline;gap:12px;margin-top:12px;flex-wrap:wrap"><span class="num" id="dprice" style="font-size:30px;font-weight:700;letter-spacing:-.03em">${C.px(a)}</span>${ccyToggle(a)}
-    <span class="pill ${C.cls(a.ch)} num">${C.pct(a.ch)} ${a.k === 'crypto' ? '24h' : 'hoje'}</span><span class="dim" style="font-size:12px">${a.k === 'crypto' || a.live ? 'ao vivo' : 'cotação de ' + new Date(S.marketAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' (atraso de até ~20 min)'}</span>${C.canSwitch(a) ? `<span class="muted num">≈ ${C.viewCcy(a) === 'USD' ? C.brl(C.toBRL(a.p, a.c)) : C.money(C.inCcy(a.p, a.c, 'USD'), 'USD')}</span>` : ''}</div>`;
+    <span class="pill ${C.cls(a.ch)} num">${C.pct(a.ch)} ${a.k === 'crypto' ? '24h' : 'hoje'}</span><span class="dim" style="font-size:12px">${a.k === 'crypto' || a.live ? 'ao vivo' : a.b3 ? 'B3 · lida às ' + new Date(a.b3).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' (a bolsa libera com 15 min de atraso)' : 'cotação de ' + new Date(S.marketAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' (atraso de até ~20 min)'}</span>${C.canSwitch(a) ? `<span class="muted num">≈ ${C.viewCcy(a) === 'USD' ? C.brl(C.toBRL(a.p, a.c)) : C.money(C.inCcy(a.p, a.c, 'USD'), 'USD')}</span>` : ''}</div>`;
   const st = [['Máx. 52 sem.', C.px(a, a.h52)], ['Mín. 52 sem.', C.px(a, a.l52)], ['Da máxima', C.pct(a.off, 1)]];
   if (a.k === 'crypto') { st.length = 0; st.push(['Máx. histórica', C.px(a, a.h52)], ['Da máxima', C.pct(a.off, 1)], ['Valor de mercado', C.brl(a.mcap, 0)], ['Ranking', '#' + (a.rank || '—')]); }
   const val = C.valuation(a);
@@ -1367,6 +1375,105 @@ function applyPlan(w, plan, pick) {
   return n;
 }
 
+
+// ---------------- account: username + password, encrypted on this device ----------------
+const QSUG = ['Nome do seu primeiro cachorro?', 'Nome da sua primeira escola?', 'Cidade onde sua mãe nasceu?', 'Apelido de infância?', 'Primeiro carro da família?'];
+function renderAcctBtn() {
+  const b = $('#acct'); if (!b) return; const u = Auth.user();
+  b.classList.toggle('on', !!u); b.title = u ? 'Conta: ' + u : 'Entrar ou criar conta';
+  b.querySelector('span').textContent = u || 'Entrar';
+}
+const fld = (name, label, type = 'text', extra = '') => `<label class="fld"><span>${label}</span><input name="${name}" type="${type}" ${extra} required></label>`;
+function acctHTML(mode) {
+  const u = Auth.user();
+  const err = '<p class="aerr" id="aerr" role="alert"></p>';
+  const links = l => `<div class="alinks">${l.map(([m, t]) => `<button type="button" class="linkbtn" data-amode="${m}">${t}</button>`).join('')}</div>`;
+  if (mode === 'menu' && u) return `<h2>Conta: ${C.esc(u)}</h2>
+    <p class="dim">Suas carteiras ficam criptografadas neste aparelho com a sua senha. Sem a senha (ou a resposta de recuperação) ninguém abre, nem o site. A conta bloqueia sozinha depois de 30 min sem uso.</p>
+    <div class="agrid">
+      <button class="btn pri" data-aact="lock">Sair / bloquear</button>
+      <button class="btn" data-aact="export">Levar para outro aparelho</button>
+      <button class="btn" data-amode="pass">Trocar senha</button>
+      <button class="btn" data-amode="rec">Trocar pergunta de recuperação</button>
+      <button class="btn danger" data-amode="del">Apagar a conta deste aparelho</button>
+    </div>
+    <p class="dim small">"Levar para outro aparelho" baixa um arquivo que continua criptografado. No outro aparelho: Entrar → "Tenho o arquivo da conta", e depois a mesma senha.</p>`;
+  if (mode === 'create') return `<h2>Criar conta</h2>
+    <form data-aform="create" autocomplete="on">
+      ${fld('u', 'Usuário (sem e-mail)', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" pattern="[a-zA-Z0-9._\\-]{3,32}"')}
+      ${fld('p', 'Senha (mín. 8 caracteres)', 'password', 'autocomplete="new-password" minlength="8"')}
+      ${fld('p2', 'Repita a senha', 'password', 'autocomplete="new-password" minlength="8"')}
+      <label class="fld"><span>Pergunta de recuperação</span><input name="q" list="qsug" maxlength="120" placeholder="Ex.: Nome do seu primeiro cachorro?" required></label>
+      <datalist id="qsug">${QSUG.map(q => `<option value="${q}">`).join('')}</datalist>
+      ${fld('a', 'Resposta (só você sabe)', 'text', 'autocomplete="off" spellcheck="false"')}
+      <label class="chk"><input type="checkbox" name="bring" ${store.wallets.some(w => w.pos.length) ? 'checked' : ''}> Levar para a conta as carteiras que já estão neste aparelho</label>
+      <p class="warn">Importante: se esquecer a senha <b>e</b> a resposta, os dados não têm como ser recuperados. Por segurança, não existe "resetar pelo suporte".</p>
+      ${err}<button class="btn pri wide">Criar conta</button>
+    </form>${links([['login', 'Já tenho conta'], ['import', 'Tenho o arquivo da conta']])}`;
+  if (mode === 'recover') return `<h2>Esqueci a senha</h2>
+    <form data-aform="recover">
+      ${fld('u', 'Usuário', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}
+      <p class="dim" id="rq">Digite o usuário para ver a sua pergunta.</p>
+      ${fld('a', 'Resposta', 'text', 'autocomplete="off" spellcheck="false"')}
+      ${fld('p', 'Nova senha', 'password', 'autocomplete="new-password" minlength="8"')}
+      ${fld('p2', 'Repita a nova senha', 'password', 'autocomplete="new-password" minlength="8"')}
+      ${err}<button class="btn pri wide">Trocar senha e entrar</button>
+    </form>${links([['login', 'Voltar']])}`;
+  if (mode === 'import') return `<h2>Trazer a conta de outro aparelho</h2>
+    <p class="dim">No outro aparelho: Conta → "Levar para outro aparelho". Escolha aqui o arquivo baixado; depois entre com a mesma senha.</p>
+    <label class="btn wide" style="justify-content:center">Escolher arquivo<input type="file" id="afile" accept=".json,.patrimo,application/json" hidden></label>
+    ${err}${links([['login', 'Voltar']])}`;
+  if (mode === 'pass') return `<h2>Trocar senha</h2>
+    <form data-aform="pass">${fld('o', 'Senha atual', 'password', 'autocomplete="current-password"')}${fld('p', 'Nova senha', 'password', 'autocomplete="new-password" minlength="8"')}${fld('p2', 'Repita a nova senha', 'password', 'autocomplete="new-password" minlength="8"')}${err}<button class="btn pri wide">Salvar</button></form>${links([['menu', 'Voltar']])}`;
+  if (mode === 'rec') return `<h2>Trocar pergunta de recuperação</h2>
+    <form data-aform="rec">${fld('o', 'Senha atual', 'password', 'autocomplete="current-password"')}<label class="fld"><span>Nova pergunta</span><input name="q" list="qsug" maxlength="120" required></label><datalist id="qsug">${QSUG.map(q => `<option value="${q}">`).join('')}</datalist>${fld('a', 'Resposta', 'text', 'autocomplete="off" spellcheck="false"')}${err}<button class="btn pri wide">Salvar</button></form>${links([['menu', 'Voltar']])}`;
+  if (mode === 'del') return `<h2>Apagar a conta deste aparelho</h2>
+    <p class="dim">Remove a conta e as carteiras dela <b>deste aparelho</b>. Se você tiver o arquivo da conta ou ela estiver em outro aparelho, lá continua existindo.</p>
+    <form data-aform="del">${fld('o', 'Senha para confirmar', 'password', 'autocomplete="current-password"')}${err}<button class="btn danger wide">Apagar daqui</button></form>${links([['menu', 'Voltar']])}`;
+  return `<h2>Entrar</h2>
+    <form data-aform="login">
+      ${fld('u', 'Usuário', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false"')}
+      ${fld('p', 'Senha', 'password', 'autocomplete="current-password"')}
+      ${err}<button class="btn pri wide">Entrar</button>
+    </form>${links([['create', 'Criar conta'], ['recover', 'Esqueci a senha'], ['import', 'Tenho o arquivo da conta']])}
+    <p class="dim small">A conta fica neste aparelho e as carteiras são criptografadas com a sua senha. Sem conta, o Patrimo continua funcionando como antes.</p>`;
+}
+function openAccount(mode) {
+  mode = mode || (Auth.user() ? 'menu' : 'login');
+  const box = openModal(`<div class="acct">${acctHTML(mode)}</div>`, true);
+  const say = m => { const e = $('#aerr', box); if (e) e.textContent = m || ''; };
+  box.onclick = e => {
+    const m = e.target.closest('[data-amode]'); if (m) { openAccount(m.dataset.amode); return; }
+    const a = e.target.closest('[data-aact]'); if (!a) return;
+    if (a.dataset.aact === 'lock') Auth.lock();
+    if (a.dataset.aact === 'export') { const b = Auth.exportFile(); if (!b) return; const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'patrimo-conta-' + Auth.user() + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); toast('Arquivo criptografado baixado'); }
+  };
+  const fu = $('#afile', box);
+  if (fu) fu.onchange = async () => { const f = fu.files[0]; if (!f) return; if (f.size > 60e6) { say('Arquivo grande demais.'); return; } try { const u = await Auth.importFile(await f.text()); toast('Conta "' + u + '" trazida. Agora entre com a senha.'); openAccount('login'); const i = $('[name=u]', modal); if (i) i.value = u; } catch (err) { say(err.message); } };
+  const ru = mode === 'recover' && $('[name=u]', box);
+  if (ru) ru.onchange = () => { const q = Auth.question(ru.value); $('#rq', box).textContent = q ? 'Pergunta: ' + q : 'Usuário não encontrado neste aparelho.'; };
+  const form = $('form', box); if (!form) return;
+  form.onsubmit = async e => {
+    e.preventDefault(); say('');
+    const v = Object.fromEntries(new FormData(form).entries());
+    if (v.p2 !== undefined && v.p !== v.p2) { say('As senhas não são iguais.'); return; }
+    const btn = $('button.pri, button.danger', form); const old = btn.textContent; btn.disabled = true; btn.textContent = 'Verificando…';
+    try {
+      const k = form.dataset.aform;
+      if (k === 'login') { await Auth.login(v.u, v.p); toast('Bem-vindo, ' + Auth.user()); closeModal(); }
+      else if (k === 'create') { await Auth.create(v.u, v.p, v.q, v.a, !!v.bring); toast('Conta criada'); closeModal(); }
+      else if (k === 'recover') { await Auth.recover(v.u, v.a, v.p); toast('Senha trocada'); closeModal(); }
+      else if (k === 'pass') { await Auth.changePass(v.o, v.p); toast('Senha trocada'); openAccount('menu'); }
+      else if (k === 'rec') { await Auth.changeRecovery(v.o, v.q, v.a); toast('Pergunta trocada'); openAccount('menu'); }
+      else if (k === 'del') { if (!confirm('Apagar a conta "' + Auth.user() + '" e as carteiras dela deste aparelho?')) throw new Error(''); await Auth.removeHere(v.o); }
+      renderAcctBtn(); setTab(tab);
+    } catch (err) { say(err.message); btn.disabled = false; btn.textContent = old; }
+  };
+  setTimeout(() => $('input', box)?.focus(), 30);
+}
+$('#acct').onclick = () => openAccount();
+renderAcctBtn();
+
 // ---------------- boot ----------------
 function openPending() {
   if (!pendingRef || !(S.market || pendingRef.startsWith('cg:'))) return;
@@ -1394,5 +1501,17 @@ C.fetchRates(); C.fetchFx(); C.fetchCrypto();
 setInterval(() => C.fetchMarket().catch(() => { }), 120000);
 setInterval(C.fetchFx, 30000);
 setInterval(C.fetchCrypto, 75000);
+// B3: wallet, watch list, tape and the open asset, straight from the exchange every minute while it trades
+const b3Refs = () => [detailRef, 'mkt:^BVSP'].concat(C.allRefs(), recent()).filter(Boolean);
+let b3First = true;
+async function pollB3() {
+  if (document.hidden || !S.market || !(b3First || C.b3Open())) return;
+  b3First = false;
+  const before = detailRef && C.asset(detailRef);
+  await C.fetchB3(b3Refs());
+  if (before && detailRange === '1D' && C.isB3(detailRef) && C.b3Open() && $('#dchart')) { const a = C.asset(detailRef); areaPush($('#dchart'), { time: Math.floor(Date.now() / 1000), value: C.inCcy(a.p, a.c, C.viewCcy(a)) }); }
+}
+setInterval(pollB3, 60000);
+C.onChange(() => { if (b3First && S.market) pollB3(); });
 setInterval(renderStatus, 30000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

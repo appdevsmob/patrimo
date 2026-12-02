@@ -464,3 +464,28 @@ a.logo:hover i { filter: brightness(1.1); }
   .blur .money { filter: none; }
 }
 @media (max-width: 1400px) { nav.tabs button { padding: 8px 8px; font-size: 13.5px; } }
+
+/* account */
+.acctbtn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel2); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 13px; max-width: 160px; }
+.acctbtn svg { width: 17px; flex: none; }
+.acctbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acctbtn:hover { color: var(--text); }
+.acctbtn.on { color: var(--accent); border-color: rgba(200,245,96,.35); }
+.acct h2 { margin: 0 0 12px; font-size: 20px; }
+.acct form { display: grid; gap: 12px; }
+.fld { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.fld input, .acct input[name=q] { background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 12px; color: var(--text); font: inherit; font-size: 15px; width: 100%; box-sizing: border-box; }
+.fld input:focus { outline: none; border-color: var(--accent); }
+.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+.acct .warn { margin: 0; font-size: 12.5px; color: var(--gold); background: rgba(245,196,81,.08); border: 1px solid rgba(245,196,81,.25); border-radius: 10px; padding: 9px 11px; }
+.aerr { margin: 0; min-height: 0; color: var(--down); font-size: 13px; }
+.aerr:empty { display: none; }
+.btn.wide { width: 100%; justify-content: center; padding: 11px 14px; }
+.btn.danger { color: var(--down); border-color: rgba(239,68,68,.4); }
+.btn:disabled { opacity: .6; cursor: progress; }
+.alinks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; }
+.agrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+.agrid .btn { justify-content: center; white-space: normal; text-align: center; }
+.acct .small { font-size: 12px; margin-top: 12px; }
+@media (max-width: 760px) { .acctbtn span { display: none; } .acctbtn { padding: 0; width: 36px; justify-content: center; } .agrid { grid-template-columns: 1fr; } }

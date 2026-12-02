@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '*/15 * * * 1-5'   # dias úteis: a cada 15 min (o GitHub pode atrasar alguns minutos)
+    - cron: '*/15 * * * 1-5'   # dias úteis: pedido a cada 15 min, mas o GitHub costuma rodar só a cada 1-2 h; a B3 é lida direto no navegador
     - cron: '0 */4 * * 0,6'    # fins de semana: a cada 4 h
   workflow_dispatch:
 

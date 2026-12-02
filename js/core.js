@@ -31,7 +31,11 @@ function load() {
 }
 let saveHook = null;
 export function onSave(fn) { saveHook = fn; }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } emit(); if (saveHook) saveHook(); }
+// signed in: the account module encrypts and stores the data instead of the plain copy
+let persist = null;
+export function setPersist(fn) { persist = fn; }
+export function save() { if (persist) persist(); else try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } emit(); if (saveHook) saveHook(); }
+export function loadInto(d) { const c = sanitize(d); Object.keys(store).forEach(k => delete store[k]); Object.assign(store, c); emit(); }
 export function uid() { const b = new Uint8Array(6); crypto.getRandomValues(b); return [...b].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 10); }
 export function replaceStore(d) { const c = sanitize(d); Object.keys(store).forEach(k => delete store[k]); Object.assign(store, c); save(); }
 
@@ -110,7 +114,35 @@ export async function fetchMarket() {
   S.market = m; S.marketAt = Date.parse(m.updated);
   S.byId = {}; m.assets.forEach(a => { S.byId[a.id] = a; });
   S.fx = Object.assign({ BRL: 1 }, m.fx, S.fxLive);
+  Object.keys(S.b3).forEach(id => applyB3(S.byId[id]));
   emit();
+}
+// B3 quotes straight from the exchange's public quote service (CORS open, no key). Same 15-minute delay the
+// exchange imposes on Google, Status Invest and every free site, but read every minute instead of waiting
+// for the GitHub job, which GitHub only runs every 1-2 hours in practice.
+S.b3 = {}; S.b3At = 0;
+function b3Sym(a) { if (!a) return null; if (a.id === '^BVSP') return 'IBOV'; return a.m === 'BR' && /^[A-Z0-9]{4,7}\.SA$/.test(a.id) ? a.id.slice(0, -3) : null; }
+function applyB3(a) { const q = a && S.b3[a.id]; if (!q) return; a.p = q.p; a.ch = q.ch; a.pc = q.p / (1 + q.ch / 100); a.b3 = q.at; }
+export function b3Open() { const d = new Date(Date.now() - 3 * 3600e3), wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return wd >= 1 && wd <= 5 && m >= 595 && m <= 1110; }
+export const isB3 = ref => !!b3Sym(asset(ref));
+export async function fetchB3(refs) {
+  const seen = new Set(), list = [];
+  for (const r of refs) { const a = r && asset(r), s = b3Sym(a); if (s && !seen.has(s)) { seen.add(s); list.push([a, s]); } }
+  if (!list.length) return;
+  let i = 0, got = 0;
+  const worker = async () => {
+    while (i < list.length && i < 80) {
+      const [a, s] = list[i++];
+      try {
+        const d = await getJSON('https://cotacao.b3.com.br/mds/api/v1/instrumentQuotation/' + s, { cache: 'no-store', credentials: 'omit' });
+        const q = d && Array.isArray(d.Trad) && d.Trad[0] && d.Trad[0].scty && d.Trad[0].scty.SctyQtn;
+        const p = Number(q && q.curPrc), ch = Number(q && q.prcFlcn);
+        if (p > 0 && p < 1e9 && isFinite(ch) && Math.abs(ch) < 1000) { S.b3[a.id] = { p, ch, at: Date.now() }; applyB3(a); got++; }
+      } catch (e) { }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (got) { S.b3At = Date.now(); emit(); }
 }
 export async function fetchRates() {
   try { S.rates = await getJSON(BASE + 'data/rates.json?t=' + Math.floor(Date.now() / 3600000)); emit(); } catch (e) { console.warn(e); }

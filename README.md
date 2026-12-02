@@ -9,6 +9,7 @@ Site gratuito (GitHub Pages) para acompanhar investimentos do Brasil, EUA e Euro
 - **Busca**: janela de busca (computador e celular) com filtros por tipo; atalho `/` ou Ctrl+K. Botão direito (ou Ctrl+clique) em qualquer ativo abre ele em uma nova guia.
 - **R$ ou US$**: cada ativo pode ser visto em reais ou em dólar (cripto e ativos dos EUA começam em dólar). Cripto com preço ao vivo pela Binance no gráfico de 1 dia.
 - **Imposto de Renda**: Bens e Direitos com grupo/código e discriminação pronta para copiar, proventos isentos, JCP, resultado mensal de renda variável (isenção de R$ 20 mil, DARF 6015, prejuízos a compensar) e ganhos no exterior (Lei 14.754/2023).
+- **Conta (opcional)**: usuário e senha, sem e-mail, com pergunta de recuperação. As carteiras ficam criptografadas no aparelho (AES-256-GCM; chave derivada da senha com PBKDF2-SHA256, 600 mil rodadas). Esqueceu a senha e a resposta, os dados não voltam. Para usar em outro aparelho: Conta → "Levar para outro aparelho" (arquivo que continua criptografado). Bloqueia sozinha após 30 min sem uso.
 - **Proventos**: renda passiva projetada (12 meses e média mensal), dividend yield e yield sobre o custo, recebido por mês e calendário estimado dos próximos pagamentos.
 - **Ferramentas**: metas de alocação por classe com cálculo de quanto aportar em cada uma, comparação de até 4 ativos (rentabilidade e indicadores), alertas de preço com notificação e simulador de juros compostos / independência financeira.
 - **Comparação com índices**: carteira contra CDI, IPCA, Ibovespa e S&P 500 no gráfico do painel.
@@ -20,7 +21,8 @@ Site gratuito (GitHub Pages) para acompanhar investimentos do Brasil, EUA e Euro
 
 | Dado | Fonte | Atualização |
 |---|---|---|
-| Ações, FIIs, ETFs, índices, moedas | Yahoo Finance via `yfinance` (GitHub Actions) | a cada ~15 min em dias úteis (cotações com atraso de até ~20 min) |
+| Ações, FIIs, ETFs, BDRs e Ibovespa (preço do dia) | B3, serviço público de cotações (no navegador) | a cada 1 min no pregão (a B3 libera com 15 min de atraso) |
+| Ações, ETFs e índices dos EUA/Europa, histórico | Yahoo Finance via `yfinance` (GitHub Actions) | pedido a cada 15 min; na prática o GitHub roda a cada 1–2 h |
 | Indicadores (P/L, P/VP, ROE, valor de mercado, preço-alvo dos analistas) | Yahoo Finance | 1 vez por dia |
 | Criptomoedas | CoinGecko (no navegador) | a cada ~75 s |
 | Dólar, euro, libra, franco | AwesomeAPI (no navegador) | a cada 30 s |
@@ -58,4 +60,7 @@ Depois abra http://localhost:8770.
 - Content Security Policy: o site só executa scripts dele mesmo (a biblioteca de gráficos é servida localmente, conferida pelo hash publicado no jsDelivr) e só conversa com as APIs listadas.
 - Tudo que vem de fora (backup, arquivos de corretora, link do widget, nomes vindos de APIs) é validado campo a campo e escapado antes de aparecer na tela.
 - GitHub Actions fixadas por commit e dependência Python com versão exata.
-- Os dados da carteira ficam no navegador de cada pessoa; nada é enviado a servidores do site.
+- Os dados da carteira ficam no navegador de cada pessoa; nada é enviado a servidores do site. Com conta, ficam só criptografados (nenhuma cópia em texto).
+- A biblioteca de gráficos é carregada com `integrity` (o navegador recusa se um byte mudar) e `.gitattributes` impede o Git de alterar o arquivo.
+- O site se recusa a abrir dentro de um frame de outro site (clickjacking).
+- Dependabot abre PRs semanais quando uma Action ou o yfinance têm versão nova.

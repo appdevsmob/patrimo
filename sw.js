@@ -1,6 +1,6 @@
 // Offline shell + network-first data. Bump VERSION when the app files change.
-const VERSION = 'patrimo-v8';
-const SHELL = ['./', 'index.html', 'widget.html', 'css/style.css', 'js/app.js', 'js/core.js', 'js/charts.js', 'js/importer.js', 'js/ir.js', 'vendor/lightweight-charts-4.2.0.js', 'js/widget.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+const VERSION = 'patrimo-v9';
+const SHELL = ['./', 'index.html', 'widget.html', 'css/style.css', 'js/app.js', 'js/core.js', 'js/charts.js', 'js/importer.js', 'js/ir.js', 'js/auth.js', 'vendor/lightweight-charts-4.2.0.js', 'js/widget.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

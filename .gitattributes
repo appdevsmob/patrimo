@@ -1,0 +1,2 @@
+# third-party files are kept byte-for-byte so their published hash (integrity attribute) keeps matching
+vendor/** -text
